@@ -16,7 +16,7 @@ through a GitHub App and shows it in one place:
 
 ```mermaid
 flowchart LR
-  U[Miembro de la org] -->|GitHub OAuth| P[Portal]
+  U[Usuario] -->|"GitHub OAuth o Entra ID (OIDC)"| P[Portal]
   P -->|token de instalación| GH[(GitHub API)]
   GH -->|webhooks| P
   P -->|crea issue| OPS[Repo de operaciones]
@@ -24,8 +24,14 @@ flowchart LR
 ```
 
 ## Security model
-- **Who gets in:** people who sign in with GitHub *and* are members of `GITHUB_ORG`. The user token is
-  used once to learn the login and is never stored. The session is a signed cookie (HS256, 8 h,
+- **Who gets in** depends on `AUTH_PROVIDER`:
+  - `github` (default): people who sign in with GitHub *and* are members of `GITHUB_ORG`. The user
+    token is used once to learn the login and is never stored.
+  - `entra`: Microsoft Entra ID, OpenID Connect with authorization code + PKCE, `state` and `nonce`.
+    The enterprise app `portal-14441-sso` has *assignment required*, so Entra only issues a code to the
+    users assigned to it. The portal verifies the `id_token` (tenant JWKS, issuer, audience, expiry,
+    `tid`, `nonce`) and keeps only the name and username. GitHub OAuth is closed in this mode.
+- **Session:** a signed cookie (HS256, 8 h,
   `HttpOnly`, `SameSite=Lax`, `Secure` over https).
 - **What it reads:** only with the App's installation token, created on the server and never sent to
   the browser. Every view checks the session again on the server (`requireUser`), not only `proxy.ts`.
@@ -70,13 +76,19 @@ All read at runtime, so one build serves every environment.
 | `DOCS_TOPIC` | `docs` | |
 | `STALE_DAYS` | `30` | |
 | `PORTAL_TIMEZONE` | `America/Bogota` | |
+| `AUTH_PROVIDER` | `github` or `entra` | |
+| `ENTRA_TENANT_ID` | tenant of the app registration | |
+| `ENTRA_CLIENT_ID` | client id of `portal-14441-sso` | |
+| `ENTRA_CLIENT_SECRET` | | Key Vault (`portal-entra-client-secret`) |
 
 `GITHUB_APP_INSTALLATION_ID` is optional (found from the org). The version comes from `version.json`
 written by CI. Never set `PORTAL_DEMO` or `PORTAL_DEV_LOGIN` in an environment: demo is refused when
 an App is configured and the dev login only works under `next dev`.
 
 Each environment needs its callback in the App: `<PORTAL_URL>/api/auth/callback`
-(GitHub Apps accept several callback URLs). The webhook goes to `<PORTAL_URL>/api/webhooks/github`.
+(GitHub Apps accept several callback URLs). With `AUTH_PROVIDER=entra` the redirect URI
+`<PORTAL_URL>/api/auth/entra/callback` must be registered in `portal-14441-sso`; to let someone in,
+assign them to the enterprise app (Entra ID › Enterprise applications › portal-14441-sso › Users and groups). The webhook goes to `<PORTAL_URL>/api/webhooks/github`.
 Without webhooks the views refresh on their own every 30 to 60 seconds.
 
 ## IssueOps
