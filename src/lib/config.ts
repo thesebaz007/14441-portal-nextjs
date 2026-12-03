@@ -55,6 +55,13 @@ export function config() {
     clientId: env.GITHUB_APP_CLIENT_ID ?? "",
     clientSecret: loadSecret(env.GITHUB_APP_CLIENT_SECRET, env.GITHUB_APP_CLIENT_SECRET_FILE),
     webhookSecret: env.GITHUB_WEBHOOK_SECRET ?? "",
+    // Who signs people in: GitHub OAuth (default) or Microsoft Entra ID (OIDC).
+    authProvider: (env.AUTH_PROVIDER === "entra" ? "entra" : "github") as "entra" | "github",
+    entra: {
+      tenantId: env.ENTRA_TENANT_ID ?? "",
+      clientId: env.ENTRA_CLIENT_ID ?? "",
+      clientSecret: loadSecret(env.ENTRA_CLIENT_SECRET, env.ENTRA_CLIENT_SECRET_FILE),
+    },
     portalUrl: (env.PORTAL_URL ?? "http://localhost:3000").replace(/\/$/, ""),
     sessionSecret: env.SESSION_SECRET ?? "",
     opsRepo: env.OPS_REPO ?? "14441-portal-nextjs",

@@ -3,7 +3,13 @@
 All notable changes to this project are documented here. Versions follow SemVer and are tagged on `main`
 after each `release/vX.Y.Z` PR is merged.
 
-## [0.1.1] - 2026-12-03
+## [0.2.0] - 2026-12-03
+
+### Added
+- Sign-in with Microsoft Entra ID (`AUTH_PROVIDER=entra`): OpenID Connect with authorization code + PKCE,
+  `state` and `nonce`; the `id_token` is verified against the tenant JWKS (issuer, audience, expiry,
+  `tid`, `nonce`). Only users assigned to the enterprise app `portal-14441-sso` get in. GitHub OAuth is
+  closed while Entra is active. `/status` shows the Entra settings.
 
 ### Changed
 - Real deploy to Azure App Service (`dry-run: false`) on `app-14441-portal-{dev,qa,prod}`, with Azure login

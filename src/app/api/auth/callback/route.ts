@@ -16,6 +16,9 @@ export async function GET(req: NextRequest) {
     return res;
   };
 
+  // With AUTH_PROVIDER=entra, GitHub OAuth is closed so it cannot bypass the Entra assignment.
+  if (c.authProvider !== "github") return fail("config");
+
   const code = req.nextUrl.searchParams.get("code");
   const state = req.nextUrl.searchParams.get("state");
   if (!code || !state || state !== req.cookies.get(STATE_COOKIE)?.value) return fail("state");
