@@ -1,0 +1,16 @@
+# AzDO vars-file (name/value list format), reused as-is by GitHub Actions.
+variables:
+  - name: appVarGroup
+    value: "0000-portal-qa"
+  - name: nodeVersion
+    value: '22'
+  - name: pipelineArtifactName
+    value: drop
+  - name: veracode.sandboxName
+    value: '0000_Portal_QA'
+  - name: webAppName
+    value: 'app-14441-portal-qa'
+  - name: resourceGroup
+    value: 'rg-14441-devsecops'
+  - name: appUrl
+    value: 'https://app-14441-portal-qa.azurewebsites.net'

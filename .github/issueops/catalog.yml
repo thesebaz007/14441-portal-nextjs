@@ -1,0 +1,67 @@
+# IssueOps catalog: the operations people can request from the portal.
+#
+# The portal renders a form from each entry and the `issueops` workflow
+# validates requests against this same file, so it is the single source of truth.
+# Changes to this file go through a pull request like any other code.
+#
+# Fields per operation:
+#   id                     unique, kebab-case
+#   title, description     shown in the portal
+#   icon                   rocket | plug | rollback | health | workflow
+#   repo                   repository in the org that holds the target workflow
+#   workflow               workflow file name; it must have `on: workflow_dispatch`
+#                          with one input per field id below
+#   ref                    branch to run on (default: the repo's default branch)
+#   environments           allowed values for a field of type `environment`
+#   approvers              team slug whose members may /approve or /reject
+#   approval_required_for  environments that need approval; without it, any
+#                          operation with `approvers` always needs approval
+#   allow_self_approval    true lets the requester approve their own request
+#   fields                 id, label, type (text | select | repo | environment),
+#                          required, options, placeholder, pattern, help
+
+operations:
+  - id: smoke-test
+    title: Smoke test de un ambiente
+    description: Llama al endpoint de salud del portal en un ambiente y deja el resultado en el resumen del run.
+    icon: health
+    repo: 14441-portal-nextjs
+    workflow: ops-smoke-test.yml
+    environments: [dev, qa, prod]
+    approvers: platform-approvers
+    approval_required_for: [prod]
+    allow_self_approval: true
+    fields:
+      - id: environment
+        label: Ambiente
+        type: environment
+        required: true
+      - id: url
+        label: URL base
+        type: text
+        required: true
+        placeholder: https://mi-app-dev.azurewebsites.net
+        pattern: "^https://[a-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?$"
+        help: Solo https. Se consulta <url>/api/health.
+
+  - id: deploy-version
+    title: Desplegar versión
+    description: Promueve una versión ya construida (tag vX.Y.Z) a un ambiente con el pipeline estándar.
+    icon: rocket
+    repo: 14441-api-consumer-dotnet
+    workflow: deploy-version.yml
+    environments: [dev, qa, prod]
+    approvers: platform-approvers
+    approval_required_for: [qa, prod]
+    allow_self_approval: true
+    fields:
+      - id: environment
+        label: Ambiente
+        type: environment
+        required: true
+      - id: version
+        label: Versión
+        type: text
+        required: true
+        placeholder: v1.2.0
+        pattern: '^v\d+\.\d+\.\d+$'

@@ -1,0 +1,64 @@
+name: issueops
+
+# Validates IssueOps requests (issues created by the portal), handles
+# /approve and /reject, and dispatches the target workflow from the catalog.
+#
+# Needs in this repo:
+#   vars.ISSUEOPS_APP_CLIENT_ID       Client ID of the GitHub App
+#   secrets.ISSUEOPS_APP_PRIVATE_KEY  its private key (PEM)
+#   vars.ISSUEOPS_APP_SLUG            optional, default 14441-nextjs-app
+on:
+  issues:
+    types: [opened, reopened]
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+concurrency:
+  group: issueops-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  handle:
+    if: >-
+      !github.event.issue.pull_request &&
+      contains(github.event.issue.body, '```json issueops') &&
+      (github.event_name == 'issues' ||
+       startsWith(github.event.comment.body, '/approve') ||
+       startsWith(github.event.comment.body, '/reject'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/issueops
+          sparse-checkout-cone-mode: false
+
+      - name: Catalog to JSON
+        run: yq -o=json '.' .github/issueops/catalog.yml > "$RUNNER_TEMP/catalog.json"
+
+      - name: App token
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.ISSUEOPS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.ISSUEOPS_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-issues: write
+          permission-actions: write
+          permission-members: read
+
+      - name: Handle request
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          CATALOG_JSON: ${{ runner.temp }}/catalog.json
+          APP_SLUG: ${{ vars.ISSUEOPS_APP_SLUG || '14441-nextjs-app' }}
+        with:
+          github-token: ${{ steps.app.outputs.token }}
+          script: |
+            const run = require('./.github/issueops/issueops.cjs');
+            await run({ github, context, core });

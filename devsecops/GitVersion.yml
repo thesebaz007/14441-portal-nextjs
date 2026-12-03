@@ -1,0 +1,18 @@
+# GitVersion 6.x
+# The version of a release is the one in its branch name: release/vX.Y.Z -> X.Y.Z.
+# CI fails if GitVersion and the branch name disagree.
+workflow: GitHubFlow/v1
+tag-prefix: '[vV]?'
+branches:
+  release:
+    regex: ^releases?[\/-]v?(?<BranchName>.+)$
+    label: ''
+    increment: None
+    is-release-branch: true
+    mode: ContinuousDeployment
+    prevent-increment:
+      when-current-commit-tagged: true
+    source-branches: [main]
+  main:
+    increment: Patch
+    label: ''

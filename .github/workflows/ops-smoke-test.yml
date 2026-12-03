@@ -1,0 +1,45 @@
+name: ops-smoke-test
+
+# Target of the `smoke-test` IssueOps operation. Also runnable by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Ambiente
+        type: choice
+        options: [dev, qa, prod]
+        required: true
+      url:
+        description: URL base (https)
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check /api/health
+        env:
+          BASE_URL: ${{ inputs.url }}
+          TARGET_ENV: ${{ inputs.environment }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$BASE_URL" =~ ^https://[a-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?$ ]]; then
+            echo "::error::URL no permitida"
+            exit 1
+          fi
+          url="${BASE_URL%/}/api/health"
+          code=$(curl -sS -o body.json -w '%{http_code}' --max-time 30 --retry 3 --retry-delay 5 "$url" || true)
+          {
+            echo "### Smoke test · ${TARGET_ENV}"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| URL | \`$url\` |"
+            echo "| HTTP | \`$code\` |"
+            echo "| Respuesta | \`$(head -c 300 body.json 2>/dev/null | tr -d '\n|')\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          [[ "$code" == "200" ]] || { echo "::error::Health check devolvió $code"; exit 1; }

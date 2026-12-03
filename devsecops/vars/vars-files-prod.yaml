@@ -1,0 +1,9 @@
+# AzDO vars-file (map format), reused as-is by GitHub Actions.
+variables:
+  appVarGroup: "0000-portal-prod"
+  nodeVersion: '22'
+  pipelineArtifactName: 'drop'
+  veracodeSandboxName: '0000_Portal_PROD'
+  webAppName: 'app-14441-portal-prod'
+  resourceGroup: 'rg-14441-devsecops'
+  appUrl: 'https://app-14441-portal-prod.azurewebsites.net'

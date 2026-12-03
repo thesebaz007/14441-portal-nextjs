@@ -1,0 +1,17 @@
+# AzDO vars-file (map format), reused as-is by GitHub Actions through actions/load-vars.
+# App Service flavour: same shape as the IIS files, plus web app / registry names.
+# Values are fictitious or point to the test subscription. Secrets NEVER go here.
+variables:
+  appVarGroup: "0000-portal-dev"
+  # -- NODE BUILD -------------------------------------------------------------
+  nodeVersion: '22'
+  skipUnitTests: 'false'
+  pipelineArtifactName: 'drop'
+  # -- SONARQUBE / VERACODE ---------------------------------------------------
+  sonarProjectKey: 'Demo_0000_Portal'
+  veracodeApplicationName: '0000_Portal'
+  veracodeSandboxName: '0000_Portal_DEV'
+  # -- APP SERVICE ------------------------------------------------------------
+  webAppName: 'app-14441-portal-dev'
+  resourceGroup: 'rg-14441-devsecops'
+  appUrl: 'https://app-14441-portal-dev.azurewebsites.net'
