@@ -13,4 +13,4 @@ after each `release/vX.Y.Z` PR is merged.
 - GitHub login restricted to org members, plus `/api/health` and `/api/version`.
 - IssueOps catalog and workflow (`issueops.yml`, `ops-smoke-test.yml`).
 - `deployment.yml` on the DevSecOps standard: `ci → dev → qa → prod`, build once / promote
-  (still `dry-run: true` until the `app-14441-portal-*` App Services and OIDC exist).
+  deploying to the `app-14441-portal-{dev,qa,prod}` App Services with Azure OIDC.
