@@ -3,6 +3,12 @@
 All notable changes to this project are documented here. Versions follow SemVer and are tagged on `main`
 after each `release/vX.Y.Z` PR is merged.
 
+## [0.1.1] - 2026-12-03
+
+### Changed
+- Real deploy to Azure App Service (`dry-run: false`) on `app-14441-portal-{dev,qa,prod}`, with Azure login
+  through OIDC (`gh-14441-deployer`) and the `AZURE_*` Environment variables.
+
 ## [0.1.0] - 2026-12-03
 
 ### Added

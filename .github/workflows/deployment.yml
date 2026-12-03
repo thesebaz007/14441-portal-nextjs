@@ -39,8 +39,8 @@ jobs:
       working-directory: src
       vars-file-pattern: devsecops/vars/vars-files-{env}.yaml
       gitversion-config: devsecops/GitVersion.yml
-      dry-run: true
-    # Explicit secrets only (never `secrets: inherit`). Phase 1 needs none; Azure uses OIDC.
+      dry-run: false
+    # Explicit secrets only (never `secrets: inherit`). No secrets needed: Azure login uses OIDC (vars AZURE_* in each Environment).
 
   tag:
     if: github.event_name == 'push'
