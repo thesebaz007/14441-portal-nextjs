@@ -46,7 +46,13 @@ async function Checks() {
 
   set("Modo", !c.demo, c.demo ? "Demo: datos de ejemplo, sin login" : "Datos reales de GitHub", true);
   set("GitHub App", c.appConfigured, c.appConfigured ? `App ID ${c.appId}` : "Faltan GITHUB_APP_ID y GITHUB_APP_PRIVATE_KEY");
-  set("Login con GitHub", Boolean(c.clientId && c.clientSecret), c.clientId ? (c.clientSecret ? "Client ID y secret listos" : "Falta GITHUB_APP_CLIENT_SECRET") : "Falta GITHUB_APP_CLIENT_ID");
+  if (c.authProvider === "entra") {
+    const e = c.entra;
+    const missing = [!e.tenantId && "ENTRA_TENANT_ID", !e.clientId && "ENTRA_CLIENT_ID", !e.clientSecret && "ENTRA_CLIENT_SECRET"].filter(Boolean);
+    set("Login con Entra ID", missing.length === 0, missing.length ? `Falta ${missing.join(", ")}` : `Tenant ${e.tenantId} · callback ${c.portalUrl}/api/auth/entra/callback`);
+  } else {
+    set("Login con GitHub", Boolean(c.clientId && c.clientSecret), c.clientId ? (c.clientSecret ? "Client ID y secret listos" : "Falta GITHUB_APP_CLIENT_SECRET") : "Falta GITHUB_APP_CLIENT_ID");
+  }
   set("Sesiones", c.sessionSecret.length >= 32, c.sessionSecret.length >= 32 ? "SESSION_SECRET configurado" : "SESSION_SECRET ausente o menor a 32 caracteres");
   set("Webhooks", Boolean(c.webhookSecret), c.webhookSecret ? `Endpoint ${c.portalUrl}/api/webhooks/github` : "Sin GITHUB_WEBHOOK_SECRET: refresco por intervalo (30-60 s)", true);
   set("URL pública", c.portalUrl.startsWith("https://"), `${c.portalUrl} · callback ${c.portalUrl}/api/auth/callback`, true);
