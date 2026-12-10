@@ -9,6 +9,7 @@ import { Card, SkeletonRows } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { getOperations, getRepos } from "@/lib/github/queries";
+import { targetRepos } from "@/lib/issueops";
 import { createOpsRequest } from "@/lib/ops-actions";
 
 export const metadata: Metadata = { title: "Nueva operación" };
@@ -20,19 +21,31 @@ export default function NewOpPage(props: PageProps<"/ops/new/[op]">) {
         <ArrowLeft className="size-4" /> Operaciones
       </Link>
       <Suspense fallback={<Card><SkeletonRows rows={6} /></Card>}>
-        <Content params={props.params} />
+        <Content params={props.params} searchParams={props.searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function Content({ params }: { params: PageProps<"/ops/new/[op]">["params"] }) {
+async function Content({
+  params,
+  searchParams,
+}: {
+  params: PageProps<"/ops/new/[op]">["params"];
+  searchParams: PageProps<"/ops/new/[op]">["searchParams"];
+}) {
   await requireUser();
   const { op: id } = await params;
+  const sp = await searchParams;
   const { org, opsRepo } = config();
   const [ops, repos] = await Promise.all([getOperations(), getRepos().catch(() => [])]);
   const op = ops.find((o) => o.id === id);
   if (!op) notFound();
+  // ?repo=...&environment=... from the Pipelines page; the form and the workflow validate them again.
+  const initial = Object.fromEntries(
+    op.fields.flatMap((f) => (typeof sp[f.id] === "string" ? [[f.id, (sp[f.id] as string).slice(0, 200)]] : [])),
+  );
+  const repoList = targetRepos(op);
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
@@ -46,7 +59,7 @@ async function Content({ params }: { params: PageProps<"/ops/new/[op]">["params"
             <p className="mt-1 text-sm text-fg-muted">{op.description}</p>
           </div>
         </div>
-        <OpsForm op={op} repos={repos.map((r) => r.name)} action={createOpsRequest.bind(null, op.id)} />
+        <OpsForm op={op} repos={repos.map((r) => r.name)} initial={initial} action={createOpsRequest.bind(null, op.id)} />
       </Card>
       <aside className="space-y-4">
         <Card className="p-5 text-sm">
@@ -63,7 +76,7 @@ async function Content({ params }: { params: PageProps<"/ops/new/[op]">["params"
           </ol>
         </Card>
         <Card className="space-y-3 p-5 text-xs text-fg-muted">
-          <p className="flex items-center gap-2"><Workflow className="size-4 text-aqua-400" /><span className="font-mono">{org}/{op.repo}</span></p>
+          <p className="flex items-center gap-2"><Workflow className="size-4 text-aqua-400" /><span className="font-mono">{repoList.length === 1 ? `${org}/${repoList[0]}` : `${org}/{${repoList.join(", ")}}`}</span></p>
           <p className="flex items-center gap-2"><GitBranch className="size-4 text-aqua-400" /><span className="font-mono">{op.workflow}{op.ref ? ` @ ${op.ref}` : ""}</span></p>
           {op.approval_required_for && (
             <p className="flex items-center gap-2"><ShieldCheck className="size-4 text-aqua-400" />Aprobación en: {op.approval_required_for.join(", ")}</p>

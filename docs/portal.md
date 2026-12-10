@@ -11,6 +11,7 @@ through a GitHub App and shows it in one place:
 | Ramas stale | Branches without commits for `STALE_DAYS`, with or without an open PR |
 | Wiki | The org wiki repo (`WIKI_REPO`, default `14441-wiki`) with its file tree, Mermaid and table of contents |
 | Docs de repos | `README.md` and `docs/**/*.md` of every repo, and whole repos with the `docs` topic |
+| Pipelines | Per app: the version each environment has, the latest train and redeploy runs, and a **Desplegar** button per environment |
 | Operaciones | IssueOps catalog, request form and request history |
 | Estado del portal | Configuration and App permission checks |
 
@@ -102,8 +103,24 @@ Without webhooks the views refresh on their own every 30 to 60 seconds.
 
 To add an operation, add an entry to `catalog.yml` (by PR) and a `workflow_dispatch` workflow in the
 target repo with one input per field. The portal marks an operation as unavailable until that
-workflow exists. `smoke-test` works out of the box (it calls `/api/health` of an environment);
-`deploy-version` waits for a `deploy-version.yml` in the API repo.
+workflow exists. `smoke-test` works out of the box (it calls `/api/health` of an environment).
+
+An operation can target several repos: `repos: [...]` instead of `repo`, plus a field of type `repo`.
+The requester picks the repo there; the portal and the workflow check it against `repos` and do not
+send that field to the target workflow.
+
+### Desplegar versión and Pipelines
+
+`deploy-version` runs `deploy-version.yml` in the app picked (API, front or portal). That workflow
+calls the template `deploy-release.yml`: it takes the package attached to the Release `vX.Y.Z`
+(by the `assets` job of the train) and runs the same `deploy.yml` as the train. Nothing is rebuilt.
+qa and prod need `/approve`, and prod also waits for its Environment approval.
+
+**Pipelines** lists the apps of that operation. For each environment it shows the last version
+deployed successfully, taken from the `<env> / deploy` jobs of the latest `deployment.yml` and
+`deploy-version.yml` runs, and a deploy still running or waiting for approval. **Desplegar** opens
+the form with the app and environment filled in (`/ops/new/deploy-version?app=...&environment=...`).
+It only needs Actions read, which the App already has.
 
 Repo configuration the workflow needs:
 
@@ -127,4 +144,5 @@ cp .env.example .env.local
 #           Callback URLs.
 npm ci && npm run dev
 ```
-`npm test` covers Markdown sanitizing and link rewriting, sessions and IssueOps validation.
+`npm test` covers Markdown sanitizing and link rewriting, sessions, IssueOps validation and target repos,
+and the version per environment of Pipelines.

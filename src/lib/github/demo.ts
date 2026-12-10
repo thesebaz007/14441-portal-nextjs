@@ -1,11 +1,15 @@
 import "server-only";
+import { environmentVersions } from "@/lib/pipelines";
 import { daysSince } from "@/lib/utils";
 import type {
+  AppPipeline,
   Branch,
   DocSource,
   Member,
   OpsRequest,
   Overview,
+  PipelineJob,
+  PipelineRun,
   PullRequest,
   Repo,
   Team,
@@ -400,14 +404,18 @@ export function docContent(repo: string, path: string) {
 export const catalog = `operations:
   - id: deploy-version
     title: Desplegar versión
-    description: Promueve una versión ya construida (tag vX.Y.Z) a un ambiente.
+    description: Re-despliega una versión ya liberada (tag vX.Y.Z) en un ambiente, sin recompilar.
     icon: rocket
-    repo: 14441-api-consumer-dotnet
+    repos: [14441-api-consumer-dotnet, 14441-front-consumer-nextjs, 14441-portal-nextjs]
     workflow: deploy-version.yml
     environments: [dev, qa, prod]
     approvers: platform-approvers
     approval_required_for: [qa, prod]
     fields:
+      - id: app
+        label: App
+        type: repo
+        required: true
       - id: environment
         label: Ambiente
         type: environment
@@ -477,4 +485,59 @@ export const opsRequests: OpsRequest[] = [
     updatedAt: ago(2),
     comments: 3,
   },
+];
+
+const job = (env: string, status: string, conclusion: string | null, hours: number): PipelineJob => ({
+  name: `deploy / ${env} / deploy`,
+  status,
+  conclusion,
+  completedAt: status === "completed" ? ago(0, hours) : null,
+});
+
+const pipeRun = (
+  repo: string,
+  id: number,
+  kind: PipelineRun["kind"],
+  version: string,
+  env: string | null,
+  hours: number,
+  jobs: PipelineJob[],
+  status = "completed",
+  conclusion: string | null = "success",
+): PipelineRun => ({
+  id,
+  kind,
+  title: kind === "train" ? `Release ${version}` : `deploy ${version} → ${env}`,
+  branch: kind === "train" ? `release/${version}` : "main",
+  version,
+  status,
+  conclusion,
+  actor: kind === "train" ? "sebaz07" : "ana-dev",
+  url: `https://github.com/${ORG}/${repo}/actions/runs/${id}`,
+  createdAt: ago(0, hours),
+  jobs,
+});
+
+const pipe = (repo: string, runs: PipelineRun[]): AppPipeline => ({ repo, environments: environmentVersions(runs), runs });
+
+export const pipelines: AppPipeline[] = [
+  pipe("14441-api-consumer-dotnet", [
+    pipeRun("14441-api-consumer-dotnet", 9101, "train", "v1.3.0", null, 0.5,
+      [job("dev", "completed", "success", 0.4), job("qa", "completed", "success", 0.3), job("prod", "waiting", null, 0)],
+      "waiting", null),
+    pipeRun("14441-api-consumer-dotnet", 9102, "redeploy", "v1.1.0", "qa", 20, [job("qa", "completed", "success", 19.8)]),
+    pipeRun("14441-api-consumer-dotnet", 9103, "train", "v1.2.0", null, 70,
+      [job("dev", "completed", "success", 69), job("qa", "completed", "success", 68), job("prod", "completed", "success", 60)]),
+  ]),
+  pipe("14441-front-consumer-nextjs", [
+    pipeRun("14441-front-consumer-nextjs", 9201, "train", "v0.4.0", null, 30,
+      [job("dev", "completed", "success", 29), job("qa", "completed", "failure", 28)], "completed", "failure"),
+    pipeRun("14441-front-consumer-nextjs", 9202, "train", "v0.3.0", null, 120,
+      [job("dev", "completed", "success", 119), job("qa", "completed", "success", 118), job("prod", "completed", "success", 110)]),
+  ]),
+  pipe("14441-portal-nextjs", [
+    pipeRun("14441-portal-nextjs", 9301, "redeploy", "v0.2.0", "dev", 2, [job("dev", "in_progress", null, 0)], "in_progress", null),
+    pipeRun("14441-portal-nextjs", 9302, "train", "v0.2.0", null, 48,
+      [job("dev", "completed", "success", 47), job("qa", "completed", "success", 46), job("prod", "completed", "success", 40)]),
+  ]),
 ];

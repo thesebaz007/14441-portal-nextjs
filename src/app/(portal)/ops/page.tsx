@@ -83,7 +83,9 @@ async function Catalog() {
               </span>
               <div className="min-w-0">
                 <p className="font-semibold text-fg group-hover:text-aqua-200">{op.title}</p>
-                <p className="mt-0.5 truncate font-mono text-xs text-fg-subtle">{op.repo} · {op.workflow}</p>
+                <p className="mt-0.5 truncate font-mono text-xs text-fg-subtle">
+                  {op.repos?.length ? `${op.repos.length} apps` : op.repo} · {op.workflow}
+                </p>
               </div>
             </div>
             <p className="mt-3 flex-1 text-sm text-fg-muted">{op.description}</p>
@@ -94,8 +96,14 @@ async function Catalog() {
               {op.approvers && (
                 <Badge tone="violet"><ShieldCheck className="size-3" />@{op.approvers}</Badge>
               )}
-              {op.available === false && (
+              {op.available === false ? (
                 <Badge tone="bad"><TriangleAlert className="size-3" />Falta {op.workflow}</Badge>
+              ) : (
+                op.missingIn?.length ? (
+                  <span title={`Falta ${op.workflow} en: ${op.missingIn.join(", ")}`}>
+                    <Badge tone="warn"><TriangleAlert className="size-3" />Falta en {op.missingIn.length}</Badge>
+                  </span>
+                ) : null
               )}
             </div>
           </Card>

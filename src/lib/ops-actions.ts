@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { installationOctokit } from "@/lib/github/client";
 import { getOperations, TAGS } from "@/lib/github/queries";
-import { validateInputs, type OpsPayload } from "@/lib/issueops";
+import { resolveTarget, validateInputs, type OpsPayload } from "@/lib/issueops";
 
 export type OpsFormState = { error?: string; fieldErrors?: Record<string, string>; values?: Record<string, string> };
 
@@ -22,19 +22,21 @@ export async function createOpsRequest(opId: string, _prev: OpsFormState, form: 
   const reason = String(form.get("__reason") ?? "").trim().slice(0, 500);
   const fieldErrors = validateInputs(op, values);
   if (Object.keys(fieldErrors).length) return { fieldErrors, values };
+  const target = resolveTarget(op, values);
+  if (!target) return { error: "El repositorio destino no está permitido para esta operación.", values };
   if (c.demo) return { error: "Modo demo: aquí se crearía el issue en el repo de operaciones.", values };
 
   const inputs = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== ""));
   const payload: OpsPayload = { operation: op.id, requested_by: user.login, inputs };
   const env = inputs.environment;
-  const title = `[IssueOps] ${op.title} · ${op.repo}${env ? ` → ${env}` : ""}`;
+  const title = `[IssueOps] ${op.title} · ${target.repo}${env ? ` → ${env}` : ""}`;
   const rows = op.fields
     .filter((f) => inputs[f.id])
     .map((f) => `| ${f.label} | \`${inputs[f.id].replace(/[|`]/g, "")}\` |`)
     .join("\n");
   const body = [
     `**Operación:** ${op.title} (\`${op.id}\`)`,
-    `**Destino:** \`${c.org}/${op.repo}\` · workflow \`${op.workflow}\``,
+    `**Destino:** \`${c.org}/${target.repo}\` · workflow \`${op.workflow}\``,
     `**Solicitado por:** @${user.login} desde el portal`,
     "",
     "| Campo | Valor |",

@@ -12,10 +12,10 @@ Guía completa: `docs/portal.md`. Contexto general del proyecto: `../CLAUDE.md` 
 - No cambiar `devsecops/` (GitVersion y vars-files) ni `deployment.yml` sin preguntarle a sebastian.
 
 ## Estructura
-- `src/app/(portal)/`: páginas (overview, teams, pulls, branches, wiki, docs, ops, status). `src/app/api/`: auth, webhooks, health, version, docs/raw.
+- `src/app/(portal)/`: páginas (overview, teams, pulls, branches, wiki, docs, pipelines, ops, status). `src/app/api/`: auth, webhooks, health, version, docs/raw.
 - `src/lib/config.ts`: settings en runtime. `src/lib/github/queries.ts`: lecturas cacheadas (`"use cache"` + `cacheTag`).
-- `src/lib/markdown.ts`: pipeline de Markdown (sanitize, Mermaid, alerts, links). `src/lib/issueops.ts`: reglas puras.
-- `.github/issueops/`: catálogo y script de IssueOps. `.github/workflows/`: `deployment.yml` (tren), `issueops.yml`, `ops-smoke-test.yml`.
+- `src/lib/markdown.ts`: pipeline de Markdown (sanitize, Mermaid, alerts, links). `src/lib/issueops.ts` y `src/lib/pipelines.ts`: reglas puras.
+- `.github/issueops/`: catálogo y script de IssueOps. `.github/workflows/`: `deployment.yml` (tren), `deploy-version.yml` (re-despliegue), `issueops.yml`, `ops-smoke-test.yml`.
 - Pruebas: `cd src && npm test` (node --test). Antes de commit: `npx tsc --noEmit`, `npx eslint .`, `npm test`.
 
 ## Correr en local

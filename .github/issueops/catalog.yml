@@ -9,6 +9,8 @@
 #   title, description     shown in the portal
 #   icon                   rocket | plug | rollback | health | workflow
 #   repo                   repository in the org that holds the target workflow
+#   repos                  or: allow-list of repositories; the requester picks one in the
+#                          field of type `repo`, which is not sent to the workflow
 #   workflow               workflow file name; it must have `on: workflow_dispatch`
 #                          with one input per field id below
 #   ref                    branch to run on (default: the repo's default branch)
@@ -46,15 +48,19 @@ operations:
 
   - id: deploy-version
     title: Desplegar versión
-    description: Promueve una versión ya construida (tag vX.Y.Z) a un ambiente con el pipeline estándar.
+    description: Re-despliega una versión ya liberada (tag vX.Y.Z, con su paquete en el Release) en un ambiente. Usa el mismo deploy del tren, sin recompilar.
     icon: rocket
-    repo: 14441-api-consumer-dotnet
+    repos: [14441-api-consumer-dotnet, 14441-front-consumer-nextjs, 14441-portal-nextjs]
     workflow: deploy-version.yml
     environments: [dev, qa, prod]
     approvers: platform-approvers
     approval_required_for: [qa, prod]
     allow_self_approval: true
     fields:
+      - id: app
+        label: App
+        type: repo
+        required: true
       - id: environment
         label: Ambiente
         type: environment
@@ -65,3 +71,4 @@ operations:
         required: true
         placeholder: v1.2.0
         pattern: '^v\d+\.\d+\.\d+$'
+        help: Tag ya liberado por el tren. Pipelines muestra qué versión tiene cada ambiente.

@@ -5,6 +5,7 @@ import {
   GitBranch,
   GitPullRequest,
   LayoutDashboard,
+  Rocket,
   Users,
   Zap,
   type LucideProps,
@@ -19,6 +20,7 @@ const MAP = {
   book: BookOpen,
   wiki: BookMarked,
   zap: Zap,
+  rocket: Rocket,
   activity: Activity,
 } satisfies Record<NavIcon, unknown>;
 
