@@ -100,7 +100,10 @@ export type Operation = {
   title: string;
   description: string;
   icon?: string;
-  repo: string;
+  /** Fixed target repository. */
+  repo?: string;
+  /** Or: the requester picks one of these in the field of type `repo` (allow-list). */
+  repos?: string[];
   workflow: string;
   ref?: string;
   environments?: string[];
@@ -108,8 +111,10 @@ export type Operation = {
   approval_required_for?: string[];
   allow_self_approval?: boolean;
   fields: OpsField[];
-  /** Filled by the portal: false when the target workflow cannot be found. */
+  /** Filled by the portal: false when the target workflow cannot be found in any target repo. */
   available?: boolean;
+  /** Filled by the portal: target repos where the workflow is missing. */
+  missingIn?: string[];
 };
 
 export type OpsRequest = {
@@ -138,4 +143,37 @@ export type Overview = {
   };
   repos: Repo[];
   runs: WorkflowRun[];
+};
+
+export type PipelineJob = { name: string; status: string; conclusion: string | null; completedAt: string | null };
+
+export type PipelineRun = {
+  id: number;
+  /** train = deployment.yml (release PR); redeploy = deploy-version.yml (IssueOps or by hand). */
+  kind: "train" | "redeploy";
+  title: string;
+  branch: string | null;
+  /** vX.Y.Z from the release branch or the redeploy run name; null when it cannot be told. */
+  version: string | null;
+  status: string;
+  conclusion: string | null;
+  actor: string | null;
+  url: string;
+  createdAt: string;
+  jobs: PipelineJob[];
+};
+
+export type EnvName = "dev" | "qa" | "prod";
+
+export type EnvState = {
+  /** Last version deployed successfully, with the run that did it. */
+  deployed: { version: string; at: string; url: string; kind: PipelineRun["kind"] } | null;
+  /** A newer deploy to this environment that is still running or waiting for approval. */
+  inFlight: { version: string | null; status: string; url: string } | null;
+};
+
+export type AppPipeline = {
+  repo: string;
+  environments: Record<EnvName, EnvState>;
+  runs: PipelineRun[];
 };

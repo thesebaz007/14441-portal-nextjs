@@ -1,0 +1,40 @@
+name: deploy-version
+run-name: deploy ${{ inputs.version }} → ${{ inputs.environment }}
+
+# Redeploys a version that already went through the train (tag vX.Y.Z with its package on the
+# Release) to one environment. The portal triggers it through IssueOps; it can also be run by hand:
+#   gh workflow run deploy-version.yml -f environment=qa -f version=v0.2.0
+# Nothing is rebuilt. Environment rules apply (prod needs approval), exactly as in the train.
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Ambiente
+        type: choice
+        options: [dev, qa, prod]
+        required: true
+      version:
+        description: Versión ya liberada (tag vX.Y.Z)
+        type: string
+        required: true
+
+permissions: {}
+
+# Same group as the release train in deployment.yml: a redeploy never overlaps a release.
+concurrency:
+  group: deployment-train
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    permissions:
+      contents: read
+      id-token: write
+    uses: thesebaz007/14441-devsecops-templates/.github/workflows/deploy-release.yml@main
+    with:
+      version: ${{ inputs.version }}
+      environment: ${{ inputs.environment }}
+      stack: node
+      vars-file-pattern: devsecops/vars/vars-files-{env}.yaml
+      dry-run: false

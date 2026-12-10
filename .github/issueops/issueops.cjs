@@ -36,10 +36,23 @@ function validate(op, inputs) {
     }
     if (typeof v !== "string" || v.length > 200) errors.push(`**${f.label}** no es válido`);
     else if (f.type === "environment" && op.environments && !op.environments.includes(v)) errors.push(`Ambiente no permitido: \`${v}\``);
+    else if (f.type === "repo" && op.repos && !op.repos.includes(v)) errors.push(`Repositorio no permitido: \`${v}\``);
     else if (f.type === "select" && f.options && !f.options.map(String).includes(v)) errors.push(`Opción no válida en **${f.label}**`);
     else if (f.pattern && !new RegExp(f.pattern).test(v)) errors.push(`**${f.label}** no cumple el formato \`${f.pattern}\``);
   }
   return errors;
+}
+
+// Same rules as src/lib/issueops.ts (resolveTarget): with `repos`, the target repo comes from the
+// field of type `repo`, must be in the allow-list and is not sent to the workflow.
+function resolveTarget(op, inputs) {
+  const multi = Array.isArray(op.repos) && op.repos.length > 0;
+  const field = multi ? (op.fields.find((f) => f.type === "repo") || {}).id : undefined;
+  const allowed = multi ? op.repos : op.repo ? [op.repo] : [];
+  const repo = field ? inputs[field] : op.repo;
+  if (!repo || !allowed.includes(repo)) return null;
+  const rest = Object.fromEntries(Object.entries(inputs).filter(([k, v]) => k !== field && v !== ""));
+  return { repo, inputs: rest };
 }
 
 function needsApproval(op, inputs) {
@@ -102,24 +115,26 @@ module.exports = async function run({ github, context, core }) {
   const op = (catalog.operations || []).find((o) => o.id === payload.operation);
 
   async function dispatch(approvedBy) {
-    const inputs = Object.fromEntries(Object.entries(payload.inputs).filter(([, v]) => v !== ""));
+    const target = resolveTarget(op, payload.inputs);
+    if (!target) return fail("El repositorio destino no está permitido para esta operación.");
+    const { repo: targetRepo, inputs } = target;
     let ref = op.ref;
-    if (!ref) ref = (await github.rest.repos.get({ owner, repo: op.repo })).data.default_branch;
+    if (!ref) ref = (await github.rest.repos.get({ owner, repo: targetRepo })).data.default_branch;
     try {
-      await github.rest.actions.createWorkflowDispatch({ owner, repo: op.repo, workflow_id: op.workflow, ref, inputs });
+      await github.rest.actions.createWorkflowDispatch({ owner, repo: targetRepo, workflow_id: op.workflow, ref, inputs });
     } catch (e) {
       await setStatus("failed");
       await comment(`### ❌ No se pudo disparar \`${op.workflow}\`\n\n\`${e.message}\``);
       core.setFailed(e.message);
       return;
     }
-    const runs = `https://github.com/${owner}/${op.repo}/actions/workflows/${op.workflow}`;
+    const runs = `https://github.com/${owner}/${targetRepo}/actions/workflows/${op.workflow}`;
     await setStatus("dispatched", [`op:${op.id}`]);
     await comment(
       [
         `### 🚀 Ejecutando \`${op.workflow}\``,
         "",
-        `- Repositorio: \`${owner}/${op.repo}\` @ \`${ref}\``,
+        `- Repositorio: \`${owner}/${targetRepo}\` @ \`${ref}\``,
         `- Solicitado por: @${requester}${approvedBy ? `\n- Aprobado por: @${approvedBy}` : ""}`,
         `- Runs: ${runs}`,
       ].join("\n"),
@@ -144,6 +159,8 @@ module.exports = async function run({ github, context, core }) {
     if (!op) return fail(`La operación \`${payload.operation}\` no existe en el catálogo.`);
     const errors = validate(op, payload.inputs);
     if (errors.length) return fail(errors.map((e) => `- ${e}`).join("\n"));
+    const target = resolveTarget(op, payload.inputs);
+    if (!target) return fail("El repositorio destino no está permitido para esta operación.");
 
     if (needsApproval(op, payload.inputs)) {
       await setStatus("pending", [`op:${op.id}`]);
@@ -151,7 +168,7 @@ module.exports = async function run({ github, context, core }) {
         [
           `### ⏳ Esperando aprobación`,
           "",
-          `**${op.title}** en \`${owner}/${op.repo}\`${payload.inputs.environment ? ` → \`${payload.inputs.environment}\`` : ""}.`,
+          `**${op.title}** en \`${owner}/${target.repo}\`${payload.inputs.environment ? ` → \`${payload.inputs.environment}\`` : ""}.`,
           "",
           `Un miembro de \`@${owner}/${op.approvers}\` debe comentar \`/approve\` para ejecutarla o \`/reject <motivo>\` para rechazarla.`,
         ].join("\n"),

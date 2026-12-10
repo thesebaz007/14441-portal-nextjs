@@ -13,20 +13,23 @@ const input =
 export function OpsForm({
   op,
   repos,
+  initial,
   action,
 }: {
   op: Operation;
   repos: string[];
+  /** Prefilled values (e.g. from the Pipelines page); only known field ids are used. */
+  initial?: Record<string, string>;
   action: (state: OpsFormState, form: FormData) => Promise<OpsFormState>;
 }) {
-  const [state, formAction, pending] = useActionState(action, {});
+  const [state, formAction, pending] = useActionState(action, initial ? { values: initial } : {});
   const v = state.values ?? {};
   return (
     <form action={formAction} className="space-y-5">
       {op.fields.map((f) => {
         const err = state.fieldErrors?.[f.id];
         const options =
-          f.type === "environment" ? (op.environments ?? ["dev", "qa", "prod"]) : f.type === "repo" ? repos : f.options;
+          f.type === "environment" ? (op.environments ?? ["dev", "qa", "prod"]) : f.type === "repo" ? (op.repos ?? repos) : f.options;
         return (
           <div key={f.id}>
             <label htmlFor={f.id} className="mb-1.5 flex items-center gap-1 text-sm font-medium text-fg">

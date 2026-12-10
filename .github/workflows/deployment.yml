@@ -3,7 +3,7 @@ name: Deployment
 # The only workflow of this repo.
 #   PR release/vX.Y.Z -> main : train ci -> dev -> qa -> prod (prod needs approval).
 #                                "deploy / prod / deploy" is the required check that unlocks the merge.
-#   push to main (the merge)  : tag vX.Y.Z on main.
+#   push to main (the merge)  : tag vX.Y.Z on main and attach the package to its Release.
 
 on:
   pull_request:
@@ -47,3 +47,15 @@ jobs:
     permissions:
       contents: write
     uses: thesebaz007/14441-devsecops-templates/.github/workflows/tag-release.yml@main
+
+  # Attaches the package the train deployed to the Release vX.Y.Z, so deploy-version.yml
+  # (and the portal's "Desplegar versión") can redeploy it later without rebuilding.
+  assets:
+    needs: tag
+    if: needs.tag.outputs.tag != ''
+    permissions:
+      contents: write
+      actions: read
+    uses: thesebaz007/14441-devsecops-templates/.github/workflows/release-assets.yml@main
+    with:
+      tag: ${{ needs.tag.outputs.tag }}

@@ -2,11 +2,13 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import YAML from "yaml";
 import { config } from "@/lib/config";
-import { parsePayload } from "@/lib/issueops";
+import { parsePayload, targetRepos } from "@/lib/issueops";
+import { environmentVersions, runVersion } from "@/lib/pipelines";
 import { daysSince } from "@/lib/utils";
 import { installationOctokit } from "./client";
 import * as demo from "./demo";
 import type {
+  AppPipeline,
   Branch,
   CheckState,
   DocSource,
@@ -14,6 +16,7 @@ import type {
   Operation,
   OpsRequest,
   Overview,
+  PipelineRun,
   PullRequest,
   Repo,
   Team,
@@ -448,17 +451,87 @@ export async function getOperations(): Promise<Operation[]> {
   const text = c.demo ? demo.catalog : await getFileText(c.opsRepo, CATALOG_PATH);
   if (!text) return [];
   const parsed = YAML.parse(text) as { operations?: Operation[] } | null;
-  const ops = (parsed?.operations ?? []).filter((op) => op.id && op.repo && op.workflow);
-  if (c.demo) return ops.map((op) => ({ ...op, available: true }));
+  const ops = (parsed?.operations ?? []).filter((op) => op.id && targetRepos(op).length && op.workflow);
+  if (c.demo) return ops.map((op) => ({ ...op, available: true, missingIn: [] }));
   const o = await installationOctokit();
   return Promise.all(
     ops.map(async (op) => {
-      try {
-        await o.rest.actions.getWorkflow({ owner: c.org, repo: op.repo, workflow_id: op.workflow });
-        return { ...op, available: true };
-      } catch {
-        return { ...op, available: false };
+      const repos = targetRepos(op);
+      const found = await Promise.all(
+        repos.map((repo) =>
+          o.rest.actions.getWorkflow({ owner: c.org, repo, workflow_id: op.workflow }).then(
+            () => true,
+            () => false,
+          ),
+        ),
+      );
+      const missingIn = repos.filter((_, i) => !found[i]);
+      return { ...op, available: missingIn.length < repos.length, missingIn };
+    }),
+  );
+}
+
+/* -------------------------------------------------------------- pipelines */
+
+const TRAIN_WORKFLOW = "deployment.yml";
+const REDEPLOY_WORKFLOW = "deploy-version.yml";
+
+/**
+ * Per app: the train (deployment.yml) and redeploy (deploy-version.yml) runs, and from their
+ * deploy jobs which version each environment has. Apps = the `repos` of the catalog operation
+ * that runs deploy-version.yml.
+ */
+export async function getPipelines(): Promise<AppPipeline[]> {
+  "use cache";
+  cacheTag(TAGS.runs);
+  cacheLife(LIVE);
+  const c = config();
+  if (c.demo) return demo.pipelines;
+  const op = (await getOperations()).find((x) => x.workflow === REDEPLOY_WORKFLOW);
+  const repos = op ? targetRepos(op) : [];
+  const o = await installationOctokit();
+
+  return Promise.all(
+    repos.map(async (repo): Promise<AppPipeline> => {
+      const list = async (workflow: string) => {
+        try {
+          const { data } = await o.rest.actions.listWorkflowRuns({ owner: c.org, repo, workflow_id: workflow, per_page: 10 });
+          return data.workflow_runs;
+        } catch {
+          return []; // the workflow does not exist (yet) in this repo
+        }
+      };
+      const raw = [...(await list(TRAIN_WORKFLOW)), ...(await list(REDEPLOY_WORKFLOW))]
+        .filter((w) => w.event !== "push") // push to main = tag job, not a deploy
+        .sort((a, b) => b.created_at.localeCompare(a.created_at));
+
+      const runs: PipelineRun[] = [];
+      for (const [i, w] of raw.slice(0, 12).entries()) {
+        let jobs: PipelineRun["jobs"] = [];
+        // Job details only for the newest runs: enough to find the version of each environment.
+        if (i < 8) {
+          try {
+            const { data } = await o.rest.actions.listJobsForWorkflowRun({ owner: c.org, repo, run_id: w.id, per_page: 50 });
+            jobs = data.jobs.map((j) => ({ name: j.name, status: j.status, conclusion: j.conclusion, completedAt: j.completed_at ?? null }));
+          } catch {
+            jobs = [];
+          }
+        }
+        runs.push({
+          id: w.id,
+          kind: w.path.endsWith(REDEPLOY_WORKFLOW) ? "redeploy" : "train",
+          title: w.display_title,
+          branch: w.head_branch,
+          version: runVersion(w.head_branch, w.display_title),
+          status: w.status ?? "unknown",
+          conclusion: w.conclusion,
+          actor: w.actor?.login ?? null,
+          url: w.html_url,
+          createdAt: w.created_at,
+          jobs,
+        });
       }
+      return { repo, environments: environmentVersions(runs), runs };
     }),
   );
 }

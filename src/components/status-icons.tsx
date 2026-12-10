@@ -52,7 +52,7 @@ export function RunBadge({ status, conclusion }: { status: string; conclusion: s
     return (
       <Badge tone="warn">
         <LoaderCircle className="size-3 animate-spin" />
-        {status === "queued" ? "En cola" : "Corriendo"}
+        {status === "queued" ? "En cola" : status === "waiting" ? "Esperando aprobación" : "Corriendo"}
       </Badge>
     );
   }
